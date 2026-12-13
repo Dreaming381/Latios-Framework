@@ -96,6 +96,10 @@ namespace Latios.Psyshock
             }
             else
             {
+                // There is a bunch of rounding that happens, especially with the rotations. And this can result in an SAT shift not fully depenetrating.
+                // The tuning factor of 544f / 2f of rounding buffer space was computed for a snapshot of this algorithm. If the algorithm is ever updated,
+                // this value may need to be recomputed.
+                separation         -= (544f / 2f) * math.EPSILON * (math.length(boxA.halfSize) + math.length(boxB.halfSize));
                 var separationAxis  = SAT.GetSeparationAxis(separationAxisIndex, in bInASpace);
                 var bShift          = -separation * separationAxis;
                 bInASpace.t        += bShift;

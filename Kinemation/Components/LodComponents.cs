@@ -346,7 +346,7 @@ namespace Latios.Kinemation
         /// <returns>A factor to be multiplied with the uv metric</returns>
         public static float CameraMipMapFactorFrom(in UnityEngine.Rendering.LODParameters lodParameters, float aspectRatio)
         {
-            var factor = math.square(CameraFactorFrom(in lodParameters, lodParameters.cameraPixelHeight * 0.5f));
+            var factor = math.square(CameraFactorFrom(in lodParameters, lodParameters.cameraPixelHeight));
             if (aspectRatio > 1f)
                 factor *= aspectRatio;
             return factor;
@@ -390,7 +390,8 @@ namespace Latios.Kinemation
             float distanceSq = 1f;
             if (isPerspective)
             {
-                distanceSq = math.distancesq(worldRenderBounds.Value.Center, cameraPosition);
+                float3 distanceToBounds = math.abs(cameraPosition - worldRenderBounds.Value.Center) - worldRenderBounds.Value.Extents;
+                distanceSq              = math.max(math.lengthsq(distanceToBounds), 0f);
                 if (distanceSq < 1e-6f)
                     return 0;
             }

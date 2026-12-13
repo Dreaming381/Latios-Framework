@@ -48,11 +48,31 @@ namespace Latios.Psyshock
             return hit;
         }
 
+        internal static float3 PlaneUnnormalHighPrecisionFromPoints(in simdFloat3 triPoints)
+        {
+            // For extremely narrow triangles, the cross product is very small compared to the edge lengths.
+            // We temporarily compute it with double precision and then convert back to float to avoid rounding loss from intermediate values.
+            double3 a = triPoints.a;
+            double3 b = triPoints.b;
+            double3 c = triPoints.c;
+            return (float3)math.cross(b - a, a - c);
+        }
+
+        internal static float3 PlaneUnnormalHighPrecisionFromPoints(in TriangleCollider triangle)
+        {
+            // For extremely narrow triangles, the cross product is very small compared to the edge lengths.
+            // We temporarily compute it with double precision and then convert back to float to avoid rounding loss from intermediate values.
+            double3 a = triangle.pointA;
+            double3 b = triangle.pointB;
+            double3 c = triangle.pointC;
+            return (float3)math.cross(b - a, a - c);
+        }
+
         internal static bool PointTriangleOverlapping(float3 point, in TriangleCollider triangle)
         {
             if (point.Equals(triangle.pointA) || point.Equals(triangle.pointB) || point.Equals(triangle.pointC))
                 return true;
-            var planeNormal = math.normalizesafe(math.cross(triangle.pointB - triangle.pointA, triangle.pointA - triangle.pointC));
+            var planeNormal = math.normalizesafe(PlaneUnnormalHighPrecisionFromPoints(in triangle));
             if (!planeNormal.Equals(float3.zero))
             {
                 if (math.dot(point - triangle.pointA, planeNormal) == 0f)
@@ -91,7 +111,7 @@ namespace Latios.Psyshock
 
             // project point onto plane
             // if counter-clockwise, normal faces "up"
-            float3 planeNormal = math.normalizesafe(math.cross(edges.a, edges.c));
+            float3 planeNormal = math.normalizesafe(PlaneUnnormalHighPrecisionFromPoints(in triPoints));
             // calculate edge planes aligned with triangle normal without the normalization (since it isn't required)
             // normals face "inward"
             simdFloat3 edgeUnnormals = simd.cross(edges, planeNormal);
@@ -125,7 +145,7 @@ namespace Latios.Psyshock
 
             // project point onto plane
             // if counter-clockwise, normal faces "up"
-            float3 planeNormal = math.normalizesafe(math.cross(edges.a, edges.c));
+            float3 planeNormal = math.normalizesafe(PlaneUnnormalHighPrecisionFromPoints(in triPoints));
             // calculate edge planes aligned with triangle normal without the normalization (since it isn't required)
             // normals face "inward"
             simdFloat3 edgeUnnormals = simd.cross(edges, planeNormal);
@@ -214,6 +234,93 @@ namespace Latios.Psyshock
             return result.distance <= maxDistance;
         }
 
+        internal static float4 Points4TriangleDistanceSqNonDenegerate(in simdFloat3 points, in simdFloat3 triPoints, out simdFloat3 hitpoints, out int4 featureCodes)
+        {
+            simdFloat3 edges = triPoints.bcab - triPoints;
+            // project point onto plane
+            // if counter-clockwise, normal faces "up"
+            float3 planeNormal = math.normalizesafe(PlaneUnnormalHighPrecisionFromPoints(in triPoints));
+            // calculate edge planes aligned with triangle normal without the normalization (since it isn't required)
+            // normals face "inward"
+            simdFloat3 edgeUnnormals = simd.cross(edges, planeNormal);
+
+            simdFloat3 ap    = points - triPoints.a;
+            simdFloat3 bp    = points - triPoints.b;
+            simdFloat3 cp    = points - triPoints.c;
+            float4     dotAB = simd.dot(ap, edgeUnnormals.a);
+            float4     dotBC = simd.dot(bp, edgeUnnormals.b);
+            float4     dotCA = simd.dot(cp, edgeUnnormals.c);
+
+            // Face hits
+            bool4      hitFace         = (dotAB > 0f) & (dotBC > 0f) & (dotCA > 0);
+            float4     projectionDot   = simd.dot(ap, planeNormal);
+            simdFloat3 projectionPoint = points - new simdFloat3(planeNormal) * projectionDot;
+            if (math.all(hitFace))
+            {
+                featureCodes = 0x8000;
+                hitpoints    = projectionPoint;
+                return projectionDot * projectionDot;
+            }
+
+            // Edge hits
+            // The closest point is on an edge. It may be at the edge endpoint, in which we classify as a vertex. We test all three edges.
+            float4     edgeLengthsSq    = simd.lengthsq(edges);
+            float4     edgeDotAB        = math.clamp(simd.dot(ap, edges.a), 0, edgeLengthsSq.x);
+            float4     edgeDotBC        = math.clamp(simd.dot(bp, edges.b), 0, edgeLengthsSq.y);
+            float4     edgeDotCA        = math.clamp(simd.dot(cp, edges.c), 0, edgeLengthsSq.z);
+            bool4      clampedToStartAB = edgeDotAB == 0f;
+            bool4      clampedToStartBC = edgeDotBC == 0f;
+            bool4      clampedToStartCA = edgeDotCA == 0f;
+            bool4      clampedToEndAB   = edgeDotAB == edgeLengthsSq.x;
+            bool4      clampedToEndBC   = edgeDotBC == edgeLengthsSq.y;
+            bool4      clampedToEndCA   = edgeDotCA == edgeLengthsSq.z;
+            simdFloat3 edgeHitpointAB   = triPoints.a + edges.aaaa * (edgeDotAB / edgeLengthsSq.x);
+            simdFloat3 edgeHitpointBC   = triPoints.b + edges.bbbb * (edgeDotBC / edgeLengthsSq.y);
+            simdFloat3 edgeHitpointCA   = triPoints.c + edges.cccc * (edgeDotCA / edgeLengthsSq.z);
+            edgeHitpointAB              = simd.select(edgeHitpointAB, triPoints.bbbb, edgeDotAB == edgeLengthsSq.x);
+            edgeHitpointBC              = simd.select(edgeHitpointBC, triPoints.cccc, edgeDotBC == edgeLengthsSq.y);
+            edgeHitpointCA              = simd.select(edgeHitpointCA, triPoints.aaaa, edgeDotCA == edgeLengthsSq.z);
+            float4 distanceSqAB         = simd.distancesq(points, edgeHitpointAB);
+            float4 distanceSqBC         = simd.distancesq(points, edgeHitpointBC);
+            float4 distanceSqCA         = simd.distancesq(points, edgeHitpointCA);
+
+            // Only a point within (and not on the boundary of) an edge's voronoi region can hold the closest point.
+            // But we can run into scenarios where floating-point math doesn't distinguish distances, especially if the point is far away.
+            // So we throw out bad distances and prioritize a voronoi interior.
+            bool4  pointOutsideEdgeAB       = dotAB <= 0f;
+            bool4  pointOutsideEdgeBC       = dotBC <= 0f;
+            bool4  pointOutsideEdgeCA       = dotCA <= 0f;
+            bool4  pointWithinEdgeVoronoiAB = pointOutsideEdgeAB & !clampedToStartAB & !clampedToEndAB;
+            bool4  pointWithinEdgeVoronoiBC = pointOutsideEdgeBC & !clampedToStartBC & !clampedToEndBC;
+            bool4  pointWithinEdgeVoronoiCA = pointOutsideEdgeCA & !clampedToStartCA & !clampedToEndCA;
+            float4 edgeScoreAB              = math.select(float.MaxValue, distanceSqAB, pointOutsideEdgeAB);
+            float4 edgeScoreBC              = math.select(float.MaxValue, distanceSqBC, pointOutsideEdgeBC);
+            float4 edgeScoreCA              = math.select(float.MaxValue, distanceSqCA, pointOutsideEdgeCA);
+            edgeScoreAB                     = math.select(edgeScoreAB, -1f, pointWithinEdgeVoronoiAB);
+            edgeScoreBC                     = math.select(edgeScoreBC, -1f, pointWithinEdgeVoronoiBC);
+            edgeScoreCA                     = math.select(edgeScoreCA, -1f, pointWithinEdgeVoronoiCA);
+            bool4      bcWins               = edgeScoreBC < edgeScoreAB;
+            float4     bestScores           = math.select(edgeScoreAB, edgeScoreBC, bcWins);
+            int4       bestEdgeIndex        = math.select(int4.zero, 1, bcWins);
+            bool4      clampedToStart       = math.select(clampedToStartAB, clampedToStartBC, bcWins);
+            bool4      clampedToEnd         = math.select(clampedToEndAB, clampedToEndBC, bcWins);
+            float4     minDistanceSq        = math.select(distanceSqAB, distanceSqBC, bcWins);
+            simdFloat3 edgeHitpoint         = simd.select(edgeHitpointAB, edgeHitpointBC, bcWins);
+            bool4      caWins               = edgeScoreCA < bestScores;
+            bestEdgeIndex                   = math.select(bestEdgeIndex, 2, caWins);
+            clampedToStart                  = math.select(clampedToStart, clampedToStartCA, caWins);
+            clampedToEnd                    = math.select(clampedToEnd, clampedToEndCA, caWins);
+            minDistanceSq                   = math.select(minDistanceSq, distanceSqCA, caWins);
+            edgeHitpoint                    = simd.select(edgeHitpoint, edgeHitpointCA, caWins);
+
+            int4 nextEdgeIndex = math.select(bestEdgeIndex + 1, 0, bestEdgeIndex == 2);
+            hitpoints          = simd.select(edgeHitpoint, projectionPoint, hitFace);
+            featureCodes       = bestEdgeIndex + math.select(0x4000, int4.zero, clampedToStart);
+            featureCodes       = math.select(featureCodes, nextEdgeIndex, clampedToEnd);
+            featureCodes       = math.select(featureCodes, 0x8000, hitFace);
+            return math.select(minDistanceSq, projectionDot * projectionDot, hitFace);
+        }
+
         private static bool PointQuadWithin(float3 point, in simdFloat3 quadPoints, float maxDistance)
         {
             simdFloat3 edges = quadPoints.bcda - quadPoints;
@@ -241,8 +348,7 @@ namespace Latios.Psyshock
         {
             simdFloat3 abbcca = triPoints.bcaa - triPoints;
             float3     ab     = abbcca.a;
-            float3     ca     = triPoints.a - triPoints.c;
-            float3     normal = math.cross(ab, ca);
+            float3     normal = PlaneUnnormalHighPrecisionFromPoints(in triPoints);
             float3     aStart = ray.start - triPoints.a;
             float3     aEnd   = ray.end - triPoints.a;
 
@@ -264,7 +370,15 @@ namespace Latios.Psyshock
                 float3     dots        = simd.dot(r, edgeNormals).xyz;
                 outNormal              = math.select(normal, -normal, math.dot(normal, ray.displacement) >= 0f);
                 outNormal              = math.normalize(outNormal);
-                return math.all(dots <= 0f) || math.all(dots >= 0f);
+                if (!(math.all(dots <= 0f) || math.all(dots >= 0f)))
+                    return false;
+
+                // Due to precision issues, if the ray passes closest to a vertex of a very thin triangle, it might have trouble resolving one edge as outside.
+                float3     planeHitpoint        = ray.start + ray.displacement * fraction;
+                simdFloat3 sharpVertexUnnormals = abbcca.cabc - abbcca;
+                bool4      isSharp              = simd.dot(abbcca.cabc, abbcca) <= 0f;
+                bool4      outsideSharpVertex   = isSharp & (simd.dot(sharpVertexUnnormals, planeHitpoint - triPoints) > 0f);
+                return !math.any(outsideSharpVertex.xyz);
             }
             else if (nDotAStart == 0f && nDotAEnd == 0f)
             {
@@ -358,9 +472,7 @@ namespace Latios.Psyshock
                 return false;
             }
 
-            float3 ab            = triPoints.b - triPoints.a;
-            float3 ca            = triPoints.a - triPoints.c;
-            float3 planeUnnormal = math.cross(ab, ca);
+            float3 planeUnnormal = PlaneUnnormalHighPrecisionFromPoints(in triPoints);
             float3 triNormal     = math.select(planeUnnormal, -planeUnnormal, math.dot(planeUnnormal, ray.displacement) > 0f);
 
             // Catch degenerate tri here
@@ -575,26 +687,51 @@ namespace Latios.Psyshock
 
         internal static float3 TriangleNormalFromFeatureCode(ushort featureCode, in TriangleCollider triangle, float3 csoOutwardDir)
         {
-            var simdTri       = triangle.AsSimdFloat3();
-            var displacements = simdTri.bcad - simdTri;
-            var planeNormal   = math.normalizesafe(math.cross(displacements.a, displacements.b));
+            return TriangleNormalFromFeatureCode(featureCode, triangle.AsSimdFloat3(), csoOutwardDir);
+        }
+        internal static float3 TriangleNormalFromFeatureCode(ushort featureCode, in simdFloat3 triPoints, float3 csoOutwardDir)
+        {
+            var displacements = triPoints.bcad - triPoints;
+            var planeNormal   = math.normalizesafe(PlaneUnnormalHighPrecisionFromPoints(in triPoints));
             if (featureCode == 0x8000)
             {
                 if (planeNormal.Equals(float3.zero))
                 {
-                    mathex.GetDualPerpendicularNormalized(planeNormal, out var result, out _);
+                    float4 lengthSqs   = simd.lengthsq(displacements);
+                    float3 longestEdge = displacements[math.tzcnt(math.bitmask(lengthSqs == math.cmax(lengthSqs)))];
+                    mathex.GetDualPerpendicularNormalized(longestEdge, out var result, out _);
                     return result;
                 }
-                return math.select(planeNormal, -planeNormal, math.dot(planeNormal, csoOutwardDir) < 0f);
+                return math.chgsign0Positive(planeNormal, math.dot(planeNormal, csoOutwardDir));
             }
+            var outwardNormals = simd.normalizesafe(simd.cross(planeNormal, displacements));
             if (featureCode < 0x4000)
             {
-                var normalizedDisplacements = simd.normalizesafe(displacements);
-                var normalize               = simd.normalize(normalizedDisplacements.cabb - normalizedDisplacements);
-                return normalize[featureCode];
+                var    normalizedDisplacements = simd.normalizesafe(displacements);
+                float3 edgeDirectionSum        = (normalizedDisplacements.cabb - normalizedDisplacements)[featureCode];
+                float3 edgePerpendicularSum    = (outwardNormals.cabb + outwardNormals)[featureCode];
+                float3 bestSum                 = math.select(edgePerpendicularSum, edgeDirectionSum, math.lengthsq(edgePerpendicularSum) < math.lengthsq(edgeDirectionSum));
+                return math.normalize(bestSum);
             }
-            var outwardNormals = simd.normalizesafe(simd.cross(displacements, planeNormal));
             return outwardNormals[featureCode & 0xff];
+        }
+
+        internal static bool TryGetDegenerateSegmentAndFeatureCodes(in simdFloat3 triPoints, out CapsuleCollider segment, out int3 featureCodesABEdge)
+        {
+            simdFloat3 edges       = triPoints.bcab - triPoints;
+            float3     planeNormal = math.cross(edges.a, edges.b);
+            if (Hint.Likely(math.lengthsq(planeNormal) > PointRaySphere.kUnmeasurableLengthSqThreshold))
+            {
+                segment            = default;
+                featureCodesABEdge = default;
+                return false;
+            }
+            float4 lengthSqs   = simd.lengthsq(edges);
+            int    edgeIndex   = math.tzcnt(math.bitmask(lengthSqs == math.cmax(lengthSqs)));
+            int    tailIndex   = math.select(edgeIndex + 1, 0, edgeIndex == 2);
+            segment            = new CapsuleCollider(triPoints[edgeIndex], triPoints[tailIndex], 0f);
+            featureCodesABEdge = new int3(edgeIndex, tailIndex, 0x4000 + edgeIndex);
+            return true;
         }
 
         internal static ushort FeatureCodeFromGjk(byte count, byte a, byte b)

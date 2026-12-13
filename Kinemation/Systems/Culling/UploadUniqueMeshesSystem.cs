@@ -48,7 +48,6 @@ namespace Latios.Kinemation
             state.Dependency = new OrganizeMeshesJob
             {
                 collectedChunks = collectedChunks,
-                meshPool        = meshPool,
                 meshesNeeded    = meshesNeeded
             }.Schedule(state.Dependency);
 
@@ -61,14 +60,21 @@ namespace Latios.Kinemation
 
         public WriteState Write(ref SystemState state, ref CollectState collectState)
         {
-            var api       = this.GetApi(ref state);
+            var api      = this.GetApi(ref state);
+            var meshPool = api.worldBlackboardEntity.GetCollectionComponent<UniqueMeshPool>(true);
+            if (meshPool.meshesToClearStartIndex.Value < meshPool.unusedMeshes.Length)
+            {
+                int start         = meshPool.meshesToClearStartIndex.Value;
+                int count         = meshPool.unusedMeshes.Length - start;
+                var meshesToClear = meshPool.unusedMeshes.AsArray().GetSubArray(start, count);
+                GraphicsUnmanaged.ClearMeshes(meshesToClear);
+            }
             var meshCount = collectState.meshesNeeded.Value;
             if (meshCount == 0)
                 return default;
             var meshesToUpload =
                 CollectionHelper.CreateNativeArray<UnityObjectRef<UnityEngine.Mesh> >(meshCount, state.WorldUpdateAllocator, NativeArrayOptions.UninitializedMemory);
             var meshDataArray = UnityEngine.Mesh.AllocateWritableMeshData(meshCount);
-            var meshPool      = api.worldBlackboardEntity.GetCollectionComponent<UniqueMeshPool>(true);
 
             state.Dependency = new WriteMeshesJob
             {
@@ -232,7 +238,6 @@ namespace Latios.Kinemation
         struct OrganizeMeshesJob : IJob
         {
             public NativeList<CollectedChunk> collectedChunks;
-            public UniqueMeshPool             meshPool;
             public NativeReference<int>       meshesNeeded;
 
             public void Execute()

@@ -34,7 +34,7 @@ namespace Latios.Kinemation
         /// <returns>A deformed version of the vertex</returns>
         public static DynamicMeshVertex ApplyBlendShape(int vertexIndex, DynamicMeshVertex vertex, int shapeIndex, float shapeWeight, ref MeshBlendShapesBlob blendShapesBlob)
         {
-            if (shapeWeight < 0f)
+            if (shapeWeight == 0f)
                 return vertex;
 
             var range = blendShapesBlob.shapes[shapeIndex];
@@ -208,7 +208,7 @@ namespace Latios.Kinemation
         /// <param name="blendShapesBlob">The part of the MeshDeformDataBlob that holds blend shapes</param>
         public static void ApplyBlendShape(int shapeIndex, float shapeWeight, ref NativeArray<DynamicMeshVertex> meshVertices, ref MeshBlendShapesBlob blendShapesBlob)
         {
-            if (shapeWeight < 0f)
+            if (shapeWeight == 0f)
                 return;
 
             var range = blendShapesBlob.shapes[shapeIndex];

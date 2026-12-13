@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Latios.Kinemation.Authoring;
 using Latios.Transforms;
+using Latios.Transforms.Authoring;
 using Unity.Burst;
 using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
@@ -18,9 +19,10 @@ namespace Latios.Kinemation.RuntimeBlobBuilders
         static Queue<(Transform, int)> s_breadthQueue    = new Queue<(Transform, int)>();
         static List<Transform>         s_transformsCache = new List<Transform>();
 
-        internal GameObject           shadowHierarchy;
-        internal TransformAccessArray taa;
-        internal NativeList<short>    parentIndices;
+        internal GameObject                 shadowHierarchy;
+        internal TransformAccessArray       taa;
+        internal NativeList<short>          parentIndices;
+        internal NativeArray<TransformQvvs> baseTransforms;
 
         public SkeletonClipSetSampler(Animator referenceAnimator)
         {
@@ -50,6 +52,10 @@ namespace Latios.Kinemation.RuntimeBlobBuilders
             taa = new TransformAccessArray(s_transformsCache.Count);
             foreach (var tf in s_transformsCache)
                 taa.Add(tf);
+            baseTransforms = new NativeArray<TransformQvvs>(taa.length,
+                                                            Allocator.Persistent,
+                                                            NativeArrayOptions.UninitializedMemory);
+            new CaptureBaseTransformsJob_UniqueSuffixToWorkAroundBurstBug { baseTransforms = baseTransforms }.RunReadOnly(taa);
             shadowHierarchy.SetActive(false);
         }
 
@@ -106,6 +112,7 @@ namespace Latios.Kinemation.RuntimeBlobBuilders
                            clip.boneTransformStart,
                            clipConfig.settings.copyFirstKeyAtEnd,
                            clipConfig.settings.rootMotionOverrideMode);
+                new RestoreBaseTransformsJob_UniqueSuffixToWorkAroundBurstBug { baseTransforms = baseTransforms }.Schedule(taa).Complete();
                 if (clipConfig.events.IsCreated && clipConfig.events.Length > 0)
                     result.events.AddRangeNoResize(clipConfig.events.GetUnsafeReadOnlyPtr(), clipConfig.events.Length);
             }
@@ -128,6 +135,7 @@ namespace Latios.Kinemation.RuntimeBlobBuilders
             else
                 shadowHierarchy.DestroySafelyFromAnywhere();
             parentIndices.Dispose();
+            baseTransforms.Dispose();
         }
 
         internal Transform GetShadowTransformForBone(int boneIndex) => taa[boneIndex];
@@ -153,9 +161,10 @@ namespace Latios.Kinemation.RuntimeBlobBuilders
             }
 
             float timestep = math.rcp(clip.frameRate);
-            var   job      = new CaptureBoneSamplesJob
+            var   job      = new CaptureBoneSamplesJob_UniqueSuffixToWorkAroundBurstBug
             {
                 boneTransforms = boneTransforms,
+                baseTransforms = baseTransforms,
                 samplesPerBone = requiredSamples,
                 currentSample  = 0,
                 startOffset    = startIndex,
@@ -185,17 +194,49 @@ namespace Latios.Kinemation.RuntimeBlobBuilders
 #endif
 
         [BurstCompile]
-        struct CaptureBoneSamplesJob : IJobParallelForTransform
+        partial struct CaptureBaseTransformsJob_UniqueSuffixToWorkAroundBurstBug : IJobParallelForTransform
         {
-            public UnsafeList<TransformQvvs> boneTransforms;
-            public int                       samplesPerBone;
-            public int                       currentSample;
-            public int                       startOffset;
+            [NativeDisableParallelForRestriction]  // Why is this necessary when we are using RunReadOnly()?
+            public NativeArray<TransformQvvs> baseTransforms;
 
             public void Execute(int index, TransformAccess transform)
             {
-                int target             = startOffset + index * samplesPerBone + currentSample;
-                boneTransforms[target] = new TransformQvvs(transform.localPosition, transform.localRotation, 1f, transform.localScale);
+                TransformBakeUtils.GetScaleAndStretch(transform.localScale, out var scale, out var stretch);
+                baseTransforms[index] = new TransformQvvs(transform.localPosition, transform.localRotation, scale, stretch);
+            }
+        }
+
+        [BurstCompile]
+        partial struct RestoreBaseTransformsJob_UniqueSuffixToWorkAroundBurstBug : IJobParallelForTransform
+        {
+            [NativeDisableParallelForRestriction]
+            public NativeArray<TransformQvvs> baseTransforms;
+
+            public void Execute(int index, TransformAccess transform)
+            {
+                var captured         = baseTransforms[index];
+                transform.localScale = captured.scale * captured.stretch;
+                transform.SetLocalPositionAndRotation(captured.position, captured.rotation);
+            }
+        }
+
+        [BurstCompile]
+        struct CaptureBoneSamplesJob_UniqueSuffixToWorkAroundBurstBug : IJobParallelForTransform
+        {
+            public UnsafeList<TransformQvvs>             boneTransforms;
+            [ReadOnly] public NativeArray<TransformQvvs> baseTransforms;
+            public int                                   samplesPerBone;
+            public int                                   currentSample;
+            public int                                   startOffset;
+
+            public void Execute(int index, TransformAccess transform)
+            {
+                int target    = startOffset + index * samplesPerBone + currentSample;
+                var baseScale = baseTransforms[index].scale;
+                if (math.abs(baseScale) < math.EPSILON)
+                    baseScale          = math.EPSILON;
+                var localScale         = transform.localScale / baseScale;
+                boneTransforms[target] = new TransformQvvs(transform.localPosition, transform.localRotation, baseScale, localScale);
             }
         }
     }

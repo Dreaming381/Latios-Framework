@@ -306,7 +306,9 @@ namespace Latios.Kinemation
                 if (requiredSize * m_stride > kMaxBufferSize)
                 {
                     Debug.LogWarning("Attempted to allocate a persistent graphics buffer over 1 GB. Rendering artifacts may occur.");
-                    requiredSize = m_currentSize;
+                    requiredSize = kMaxBufferSize / m_stride;
+                    if (requiredSize <= m_currentSize)
+                        return m_currentBuffer;
                 }
                 var   roundedSize = math.ceilpow2(requiredSize);
                 ulong size        = math.select(roundedSize, kMaxBufferSize / m_stride, roundedSize * m_stride > kMaxBufferSize);

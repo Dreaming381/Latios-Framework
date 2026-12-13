@@ -352,7 +352,7 @@ namespace Latios.Calligraphics.Systems
                 written.glyphUploadMetaBuffer.UnlockBufferAfterWrite<uint3>(written.glyphUploadMetaBufferWriteCount);
                 written.glyphUploadBuffer.UnlockBufferAfterWrite<RenderGlyph>(written.glyphUploadBufferWriteCount);
 
-                var persistentBuffer = written.broker.GetPersistentBuffer(m_glyphBufferID, glyphGpuTable.bufferSize.Value);
+                var persistentBuffer = written.broker.GetPersistentBuffer(m_glyphBufferID, glyphGpuTable.bufferSize.Value * (uint)(UnsafeUtility.SizeOf<RenderGlyph>() / 4));
                 m_uploadGlyphsShader.SetBuffer(0, _dst,  persistentBuffer);
                 m_uploadGlyphsShader.SetBuffer(0, _src,  written.glyphUploadBuffer);
                 m_uploadGlyphsShader.SetBuffer(0, _meta, written.glyphUploadMetaBuffer);

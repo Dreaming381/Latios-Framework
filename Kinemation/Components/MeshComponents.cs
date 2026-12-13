@@ -628,6 +628,44 @@ namespace Latios.Kinemation
     /// </summary>
     public struct UniqueMeshWorldPositionRelativeTag : IComponentData { }
 
+    /// <summary>
+    /// An ICollectionAspect that allows you to interact with the UniqueMesh pool of meshes.
+    /// </summary>
+    public struct UniqueMeshPoolAspect : ICollectionAspect<UniqueMeshPoolAspect>
+    {
+        UniqueMeshPool       pool;
+        LatiosWorldUnmanaged latiosWorld;
+        Entity               entity;
+
+        public FluentQuery AppendToQuery(FluentQuery query)
+        {
+            return query.With<UniqueMeshPool.ExistComponent>(true);
+        }
+
+        public UniqueMeshPoolAspect CreateCollectionAspect(LatiosWorldUnmanaged latiosWorld, EntityManager entityManager, Entity entity)
+        {
+            pool        = latiosWorld.worldBlackboardEntity.GetCollectionComponent<UniqueMeshPool>(false);
+            this.entity = entity;
+            return this;
+        }
+
+        /// <summary>
+        /// Destroys all unique meshes in the pool that are not assigned to any entity. You must call CompleteDependency() first if accessed from within a system.
+        /// </summary>
+        public void DestroyAllUnusedMeshes()
+        {
+            if (pool.unusedMeshes.Length == 0) // Todo: IsEmpty does not check safety in some versions of Unity.
+                return;
+            GraphicsUnmanaged.ClearMeshes(pool.unusedMeshes.AsArray());
+            pool.unusedMeshes.Clear();
+        }
+
+        /// <summary>
+        /// Specifies that you are done interacting with the pool on the main thread when not accessed from a system.
+        /// </summary>
+        public void UpdateAfterMainThreadAccess() => latiosWorld.UpdateCollectionComponentMainThreadAccess<UniqueMeshPool>(entity, false);
+    }
+
     #endregion
 
     #region Material Properties

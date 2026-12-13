@@ -72,8 +72,9 @@ namespace Latios.Authoring
             if (data.Bake(authoring, this))
             {
                 var smartBakerEntity = CreateAdditionalEntity(TransformUsageFlags.None, true);
-                AddComponent(smartBakerEntity, data);
-                AddComponent(smartBakerEntity, new SmartBakerTargetEntityReference { targetEntity = GetEntityWithoutDependency() });
+                AddComponent(smartBakerEntity, new TypePack<TSmartBakeItem, SmartBakerTargetEntityReference>());
+                SetComponent(smartBakerEntity, data);
+                SetComponent(smartBakerEntity, new SmartBakerTargetEntityReference { targetEntity = GetEntityWithoutDependency() });
             }
         }
     }
@@ -89,8 +90,9 @@ namespace Latios.Authoring
         public static void AddPostProcessItem<T>(this IBaker baker, Entity entity, T smartPostProcessItem) where T : unmanaged, ISmartPostProcessItem
         {
             var smartBakerEntity = baker.CreateAdditionalEntity(TransformUsageFlags.None, true);
-            baker.AddComponent(smartBakerEntity, smartPostProcessItem);
-            baker.AddComponent(smartBakerEntity, new SmartBakerTargetEntityReference { targetEntity = entity });
+            baker.AddComponent(smartBakerEntity, new TypePack<T, SmartBakerTargetEntityReference>());
+            baker.SetComponent(smartBakerEntity, smartPostProcessItem);
+            baker.SetComponent(smartBakerEntity, new SmartBakerTargetEntityReference { targetEntity = entity });
         }
     }
 

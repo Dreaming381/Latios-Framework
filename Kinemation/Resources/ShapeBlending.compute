@@ -59,7 +59,7 @@ void ShapeBlending (uint threadId : SV_GroupIndex, uint3 groupIds : SV_GroupID)
         const uint shapeRunLength = firstShapeInfo.x;
         const uint shapeDeltaCount = firstShapeInfo.y;
         const uint firstShapeDeltaStart = firstShapeInfo.z;
-        const float firstShapeWeight = abs(asfloat(firstShapeInfo.w));
+        const float firstShapeWeight = asfloat(firstShapeInfo.w);
 
         if (meshShapeIter != 0 || copySrc)
             DeviceMemoryBarrierWithGroupSync();

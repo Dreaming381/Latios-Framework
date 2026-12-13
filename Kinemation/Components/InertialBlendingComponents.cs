@@ -169,34 +169,34 @@ namespace Latios.Kinemation
 
                 var rawCoeffA0 = math.select(k_CoefficientsAccelerationNonzero.c0.x,
                                              k_CoefficientsAccelerationZero.c0.x,
-                                             2f * durations < maxBlendDurationStartingFromTimeOfPrevious);
+                                             2f * durations < maxDuration);
                 var rawCoeffA1 = math.select(k_CoefficientsAccelerationNonzero.c1.x,
                                              k_CoefficientsAccelerationZero.c1.x,
-                                             2f * durations < maxBlendDurationStartingFromTimeOfPrevious);
+                                             2f * durations < maxDuration);
                 coeffA = sign * (rawCoeffA0 * numX + rawCoeffA1 * x0s) / durations5;
 
                 var rawCoeffB0 = math.select(k_CoefficientsAccelerationNonzero.c0.y,
                                              k_CoefficientsAccelerationZero.c0.y,
-                                             2f * durations < maxBlendDurationStartingFromTimeOfPrevious);
+                                             2f * durations < maxDuration);
                 var rawCoeffB1 = math.select(k_CoefficientsAccelerationNonzero.c1.y,
                                              k_CoefficientsAccelerationZero.c1.y,
-                                             2f * durations < maxBlendDurationStartingFromTimeOfPrevious);
+                                             2f * durations < maxDuration);
                 coeffB = sign * (rawCoeffB0 * numX + rawCoeffB1 * x0s) / durations4;
 
                 var rawCoeffC0 = math.select(k_CoefficientsAccelerationNonzero.c0.z,
                                              k_CoefficientsAccelerationZero.c0.z,
-                                             2f * durations < maxBlendDurationStartingFromTimeOfPrevious);
+                                             2f * durations < maxDuration);
                 var rawCoeffC1 = math.select(k_CoefficientsAccelerationNonzero.c1.z,
                                              k_CoefficientsAccelerationZero.c1.z,
-                                             2f * durations < maxBlendDurationStartingFromTimeOfPrevious);
+                                             2f * durations < maxDuration);
                 coeffC = sign * (rawCoeffC0 * numX + rawCoeffC1 * x0s) / durations3;
 
                 var rawCoeffD0 = math.select(k_CoefficientsAccelerationNonzero.c0.w,
                                              k_CoefficientsAccelerationZero.c0.w,
-                                             2f * durations < maxBlendDurationStartingFromTimeOfPrevious);
+                                             2f * durations < maxDuration);
                 var rawCoeffD1 = math.select(k_CoefficientsAccelerationNonzero.c1.w,
                                              k_CoefficientsAccelerationZero.c1.w,
-                                             2f * durations < maxBlendDurationStartingFromTimeOfPrevious);
+                                             2f * durations < maxDuration);
                 coeffD = sign * (rawCoeffD0 * numX + rawCoeffD1 * x0s) / durations2;
 
                 var finites = math.isfinite(coeffA) & math.isfinite(coeffB) & math.isfinite(coeffC) & math.isfinite(coeffD);

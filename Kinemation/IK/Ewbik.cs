@@ -304,12 +304,12 @@ namespace Latios.Kinemation
                     var  bone                = skeleton.bones[solveItem.boneIndex];
                     var  boneTargetIndices   = targetIndicesByBone.Slice(solveItem.targetsByBoneStart, solveItem.targetsByBoneCount);
                     int  boneSolveIterations = 0;
-                    var  boneTransform       = bone.rootTransform;
                     bool repeat              = false;
 
                     do
                     {
-                        int pairCount = 0;
+                        var boneTransform = bone.rootTransform;
+                        int pairCount     = 0;
                         for (int i = 0; i < boneTargetIndices.Length; i++)
                         {
                             ref var target                  = ref targets[boneTargetIndices[i]];

@@ -436,19 +436,25 @@ namespace Latios.Kinemation.Authoring
                 if (negMax)
                     lodSettings.maxScreenHeightPercent *= new half(-1f);
 
-                baker.AddComponent(                        targetEntity, new BakingLodGroupReferencePoint { worldPosition = lodSettings.lodGroupReferencePoint });
-                baker.AddComponent<LodGroupReferencePoint>(targetEntity);
+                bool                             crossfade = lodSettings.minScreenHeightPercentAtCrossfadeEdge > 0f || lodSettings.maxScreenHeightPercentAtCrossfadeEdge > 0f;
+                FixedList128Bytes<ComponentType> typeSet   = new TypePack<BakingLodGroupReferencePoint, LodGroupReferencePoint>();
+                if (crossfade)
+                    typeSet.Add(ComponentType.ReadWrite<LodHeightPercentagesWithCrossfadeMargins>());
+                else
+                    typeSet.Add(ComponentType.ReadWrite<LodHeightPercentages>());
+                if (crossfade && lodSettings.isSpeedTree)
+                    typeSet.Add(ComponentType.ReadWrite<SpeedTreeCrossfadeTag>());
 
-                if (lodSettings.minScreenHeightPercentAtCrossfadeEdge > 0f || lodSettings.maxScreenHeightPercentAtCrossfadeEdge > 0f)
+                baker.AddComponent(targetEntity, new ComponentTypeSet(typeSet));
+                baker.SetComponent(targetEntity, new BakingLodGroupReferencePoint { worldPosition = lodSettings.lodGroupReferencePoint });
+
+                if (crossfade)
                 {
-                    if (lodSettings.isSpeedTree)
-                        baker.AddComponent<SpeedTreeCrossfadeTag>(targetEntity);
-
                     if (lodSettings.maxScreenHeightPercentAtCrossfadeEdge < 0f)
                         lodSettings.maxScreenHeightPercentAtCrossfadeEdge = half.MaxValueAsHalf;
 
                     requireLodCrossfade = true;
-                    baker.AddComponent(targetEntity, new LodHeightPercentagesWithCrossfadeMargins
+                    baker.SetComponent(targetEntity, new LodHeightPercentagesWithCrossfadeMargins
                     {
                         localSpaceHeight = lodSettings.localHeight,
                         maxCrossFadeEdge = lodSettings.maxScreenHeightPercentAtCrossfadeEdge,
@@ -459,7 +465,7 @@ namespace Latios.Kinemation.Authoring
                 }
                 else
                 {
-                    baker.AddComponent(targetEntity, new LodHeightPercentages
+                    baker.SetComponent(targetEntity, new LodHeightPercentages
                     {
                         localSpaceHeight = lodSettings.localHeight,
                         maxPercent       = lodSettings.maxScreenHeightPercent,

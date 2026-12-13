@@ -152,8 +152,9 @@ namespace Latios.Kinemation.Authoring
                         }
                         else
                         {
-                            baker.AddComponent(renderer.targetEntity, new MeshLod { levelCount = (ushort)meshLodLevelCount, lodLevel = 0 });
-                            baker.AddComponent(renderer.targetEntity, new MeshLodCurve
+                            baker.AddComponent(renderer.targetEntity, new TypePack<MeshLod, MeshLodCurve>());
+                            baker.SetComponent(renderer.targetEntity, new MeshLod { levelCount = (ushort)meshLodLevelCount, lodLevel = 0 });
+                            baker.SetComponent(renderer.targetEntity, new MeshLodCurve
                             {
                                 slope         = meshLodSlope,
                                 preClampBias  = (half)meshLodMeshBias,
@@ -219,15 +220,15 @@ namespace Latios.Kinemation.Authoring
                     }
                     if (s_bakingStreamingTextureCache.Count > 0)
                     {
-                        var bstBuffer = baker.AddBuffer<BakingStreamingTexture>(renderer.targetEntity);
+                        baker.AddComponent(renderer.targetEntity, new TypePack<BakingStreamingTexture, BakingStreamingTextureMeshUv0Metric, StreamingMipMapArray>());
+                        var bstBuffer = baker.SetBuffer<BakingStreamingTexture>(renderer.targetEntity);
                         bstBuffer.EnsureCapacity(s_bakingStreamingTextureCache.Count);
                         foreach (var t in s_bakingStreamingTextureCache)
                             bstBuffer.Add(t);
-                        var metricsBuffer = baker.AddBuffer<BakingStreamingTextureMeshUv0Metric>(renderer.targetEntity);
+                        var metricsBuffer = baker.SetBuffer<BakingStreamingTextureMeshUv0Metric>(renderer.targetEntity);
                         metricsBuffer.EnsureCapacity(s_bakingStreamingTextureMeshUv0MetricCache.Count);
                         foreach (var m in s_bakingStreamingTextureMeshUv0MetricCache)
                             metricsBuffer.Add(m);
-                        baker.AddComponent<StreamingMipMapArray>(renderer.targetEntity);
                     }
                 }
                 rangeStart += meshMaterialSubmeshCountsByRenderer[rendererIndex];

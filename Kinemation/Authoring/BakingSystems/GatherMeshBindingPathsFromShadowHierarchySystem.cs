@@ -56,15 +56,19 @@ namespace Latios.Kinemation.Authoring.Systems
                     continue;
                 }
 
+                bool hasNullBone = false;
                 foreach (var bone in bones)
                 {
                     if (bone == null)
                     {
                         UnityEngine.Debug.LogWarning(
                             $"Kinemation failed to bake mesh binding paths for {sourceSmr.gameObject.name}. One of the bones was null. Please ensure your avatar is configured correctly.");
-                        continue;
+                        hasNullBone = true;
+                        break;
                     }
                 }
+                if (hasNullBone)
+                    continue;
 
                 offsets.ResizeUninitialized(bones.Length);
                 textCache.Clear();

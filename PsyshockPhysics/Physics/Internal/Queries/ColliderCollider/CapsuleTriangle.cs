@@ -249,7 +249,7 @@ namespace Latios.Psyshock
             simdFloat3 edges         = triPointsBcab - triPoints;
 
             // if counter-clockwise, normal faces "up"
-            float3 planeNormal = math.normalizesafe(math.cross(edges.a, edges.c));
+            float3 planeNormal = math.normalizesafe(PointRayTriangle.PlaneUnnormalHighPrecisionFromPoints(in triPoints));
             if (Hint.Unlikely(planeNormal.Equals(float3.zero)))
             {
                 // Triangle is degenerate. Find the two endpoints.
@@ -336,10 +336,12 @@ namespace Latios.Psyshock
             // A triangle vertex is only closest when both its edges end up getting clamped to it when computing the nearest point.
             bool4 vertexValids = (isEdgeStart & isEdgeEnd.zxyz) | (isEdgeEnd & isEdgeStart.yzxy);
             // Edge hitpoints when the capsule axis is outside are only valid if it hits a valid vertex or is outside or on the edge not on a vertex.
-            bool4 unpiercedEdgesValids = math.select(edgePreciseDotEdgeNormals <= 0f, vertexValids, isEdgeStart | isEdgeEnd);
-            // Edge hitpoints when the capsule axis pierces are only valid if the hitpoint is not on an edge endpoint.
-            bool4 piercedEdgesValids = !(isEdgeStart | isEdgeEnd | isAxisStart | isAxisEnd);
-            bool4 edgeValids         = math.select(unpiercedEdgesValids, piercedEdgesValids, pierced);
+            // Prefer testing the dot product with the capsule endpoint directly if that is the closest, for numerical consistency.
+            float4 edgeSideDeterminationDots = math.select(edgePreciseDotEdgeNormals, aDots, isAxisStart);
+            edgeSideDeterminationDots        = math.select(edgeSideDeterminationDots, bDots, isAxisEnd);
+            bool4 unpiercedEdgesValids       = math.select(edgeSideDeterminationDots <= 0f, vertexValids, isEdgeStart | isEdgeEnd);
+            // When the capsule axis pierces, we need to consider every triangle edge along the separation axis.
+            bool4 edgeValids = math.select(unpiercedEdgesValids, true, pierced);
 
             bool faceValid = aFaceValid || bFaceValid;
             // If rounding causes us to rule out all candidates, make all edges candidates
@@ -365,7 +367,7 @@ namespace Latios.Psyshock
             simdFloat3 edges         = triPointsBcab - triPoints;
 
             // if counter-clockwise, normal faces "up"
-            float3 planeNormal = math.normalizesafe(math.cross(edges.a, edges.c));
+            float3 planeNormal = math.normalizesafe(PointRayTriangle.PlaneUnnormalHighPrecisionFromPoints(in triPoints));
             if (Hint.Unlikely(planeNormal.Equals(float3.zero)))
             {
                 // Triangle is degenerate. Find the two endpoints.
@@ -466,10 +468,12 @@ namespace Latios.Psyshock
             // A triangle vertex is only closest when both its edges end up getting clamped to it when computing the nearest point.
             bool4 vertexValids = (isEdgeStart & isEdgeEnd.zxyz) | (isEdgeEnd & isEdgeStart.yzxy);
             // Edge hitpoints when the capsule axis is outside are only valid if it hits a valid vertex or is outside or on the edge not on a vertex.
-            bool4 unpiercedEdgesValids = math.select(edgePreciseDotEdgeNormals <= 0f, vertexValids, isEdgeStart | isEdgeEnd);
-            // Edge hitpoints when the capsule axis pierces are only valid if the hitpoint is not on an edge endpoint.
-            bool4 piercedEdgesValids = !(isEdgeStart | isEdgeEnd | isAxisStart | isAxisEnd);
-            bool4 edgeValids         = math.select(unpiercedEdgesValids, piercedEdgesValids, pierced);
+            // Prefer testing the dot product with the capsule endpoint directly if that is the closest, for numerical consistency.
+            float4 edgeSideDeterminationDots = math.select(edgePreciseDotEdgeNormals, aDots, isAxisStart);
+            edgeSideDeterminationDots        = math.select(edgeSideDeterminationDots, bDots, isAxisEnd);
+            bool4 unpiercedEdgesValids       = math.select(edgeSideDeterminationDots <= 0f, vertexValids, isEdgeStart | isEdgeEnd);
+            // When the capsule axis pierces, we need to consider every triangle edge along the separation axis.
+            bool4 edgeValids = math.select(unpiercedEdgesValids, true, pierced);
 
             bool faceValid = aFaceValid || bFaceValid;
             // If rounding causes us to rule out all candidates, make all edges candidates
@@ -515,10 +519,8 @@ namespace Latios.Psyshock
             int    featureCodeA = 0x4000 + bestEdgeIndex;
             if (closestEdgeIsStart | closestEdgeIsEnd)
             {
-                // The bestEdgeIndex + 1 doesn't actually need to be % 3 because edgeUnnormals[3] == edgeUnnormals[0].
-                int otherEdge = math.select(bestEdgeIndex + 1, (bestEdgeIndex + 2) % 3, closestEdgeIsStart);
-                normalA       = math.normalize(normalA - math.normalize(edgeUnnormals[otherEdge]));
-                featureCodeA  = math.select((bestEdgeIndex + 1) % 3, bestEdgeIndex, closestEdgeIsStart);
+                featureCodeA = math.select((bestEdgeIndex + 1) % 3, bestEdgeIndex, closestEdgeIsStart);
+                normalA      = PointRayTriangle.TriangleNormalFromFeatureCode((ushort)featureCodeA, in triPoints, normalA);
             }
             result = new ColliderDistanceResultInternal
             {

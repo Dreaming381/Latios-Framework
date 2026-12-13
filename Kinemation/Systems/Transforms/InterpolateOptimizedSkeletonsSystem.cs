@@ -88,6 +88,8 @@ namespace Latios.Kinemation.Systems
 #if ENABLE_UNITY_COLLECTIONS_CHECKS || UNITY_DOTS_DEBUG
                         throw new System.InvalidOperationException(
                             $"TickedOptimizedBoneTransform buffer length {tickedBones.Length} does not match OptimizedBoneTransform buffer length {dstBones.Length * 6}");
+#else
+                        continue;
 #endif
                     }
 
@@ -197,6 +199,8 @@ namespace Latios.Kinemation.Systems
 #if ENABLE_UNITY_COLLECTIONS_CHECKS || UNITY_DOTS_DEBUG
                         throw new System.InvalidOperationException(
                             $"TickedOptimizedBoneTransform buffer length {tickedBones.Length} does not match OptimizedBoneTransform buffer length {dstBones.Length * 6}");
+#else
+                        continue;
 #endif
                     }
 

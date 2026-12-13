@@ -103,11 +103,15 @@ namespace Latios.Authoring.Systems
         public ComponentTypeHandle<SmartBlobberTrackingData>      trackingDataHandle;
         public EntityTypeHandle                                   entityHandle;
 
+        UnsafeHashMap<ulong, Hash128> hashCache;
+
         public unsafe void Execute(in ArchetypeChunk chunk, int unfilteredChunkIndex, bool useEnabledMask, in v128 chunkEnabledMask)
         {
             var resultArray       = chunk.GetNativeArray(ref resultHandle);
             var trackingDataArray = chunk.GetNativeArray(ref trackingDataHandle);
             var entityArray       = chunk.GetNativeArray(entityHandle);
+            if (!hashCache.IsCreated)
+                hashCache = new UnsafeHashMap<ulong, Hash128>(128, Allocator.Temp);
 
             for (int i = 0; i < chunk.Count; i++)
             {
@@ -123,10 +127,15 @@ namespace Latios.Authoring.Systems
                 }
                 else
                 {
-                    var length               = blob.GetLength();
-                    var hash32               = (uint)(blob.GetHash64() & 0xffffffff);
-                    var hash64               = xxHash3.Hash64(blob.Reinterpret<int>().GetUnsafePtr(), length);
-                    var hash128              = new Hash128(hash64.x, hash64.y, (uint)length, hash32);
+                    var blobPtr = blob.Reinterpret<int>().GetUnsafePtr();
+                    if (!hashCache.TryGetValue((ulong)blobPtr, out var hash128))
+                    {
+                        var length = blob.GetLength();
+                        var hash32 = (uint)(blob.GetHash64() & 0xffffffff);
+                        var hash64 = xxHash3.Hash64(blob.Reinterpret<int>().GetUnsafePtr(), length);
+                        hash128    = new Hash128(hash64.x, hash64.y, (uint)length, hash32);
+                        hashCache.Add((ulong)blobPtr, hash128);
+                    }
                     var trackingData         = trackingDataArray[i];
                     trackingData.hash        = hash128;
                     trackingData.isNull      = false;

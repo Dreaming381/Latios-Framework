@@ -1019,7 +1019,7 @@ namespace Latios
             /// <param name="entity">The entity to be instantiated, including its LinkedEntityGroup at the time of playback if it has one</param>
             /// <param name="c0">The first post-process command data to be applied to the instantiated entity</param>
             /// <param name="sortKey">The sort key for deterministic playback</param>
-            public void Add(Entity entity, T0 c0, int sortKey = int.MaxValue)
+            public void Add(Entity entity, T0 c0, int sortKey)
             {
                 m_instantiateCommandBufferUntyped.Add(entity, c0, sortKey);
             }

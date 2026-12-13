@@ -154,6 +154,25 @@ namespace Latios.Kinemation
                 throw new System.InvalidOperationException("Applying the meshes failed.");
 #endif
         }
+
+        /// <summary>
+        /// Clears the contents of the array of meshes to free up both CPU and GPU memory without destroying the meshes.
+        /// </summary>
+        /// <param name="meshes">The array of meshes to clear.</param>
+        public static void ClearMeshes(NativeArray<UnityObjectRef<Mesh> > meshes)
+        {
+            var context = new ClearMeshesContext
+            {
+                meshes  = meshes,
+                success = false
+            };
+            DoManagedExecute((IntPtr)(&context), 19);
+
+#if ENABLE_UNITY_COLLECTIONS_CHECKS || UNITY_DOTS_DEBUG
+            if (!context.success)
+                throw new System.InvalidOperationException("Clearing the meshes failed.");
+#endif
+        }
         #endregion
 
         #region Extensions
@@ -624,6 +643,13 @@ namespace Latios.Kinemation
             public int                       mipMapLevel;
             public bool                      success;
         }
+
+        // Code 19
+        struct ClearMeshesContext
+        {
+            public NativeArray<UnityObjectRef<Mesh> > meshes;
+            public bool                               success;
+        }
         #endregion
 
         static void DoManagedExecute(IntPtr context, int operation)
@@ -812,6 +838,18 @@ namespace Latios.Kinemation
                         if (texture != null)
                             texture.requestedMipmapLevel = ctx.mipMapLevel;
                         ctx.success                      = true;
+                        break;
+                    }
+                    case 19:
+                    {
+                        ref var ctx = ref *(ClearMeshesContext*)context;
+                        foreach (var mesh in ctx.meshes)
+                        {
+                            var m = mesh.Value;
+                            m.Clear();
+                            m.UploadMeshData(false);
+                        }
+                        ctx.success = true;
                         break;
                     }
                 }

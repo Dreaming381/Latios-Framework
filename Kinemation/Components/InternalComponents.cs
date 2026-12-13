@@ -412,6 +412,7 @@ namespace Latios.Kinemation
         // int = BatchMeshID as int, which is MaterialMeshInfo.Mesh. MaterialMeshInfo.MeshID asserts when using ranges with a mesh override.
         public NativeHashMap<UnityObjectRef<UnityEngine.Mesh>, int>  meshToIdMap;
         public NativeHashMap<int, UnityObjectRef<UnityEngine.Mesh> > idToMeshMap;
+        public NativeReference<int>                                  meshesToClearStartIndex;
 
         public JobHandle TryDispose(JobHandle inputDeps)
         {
@@ -423,6 +424,7 @@ namespace Latios.Kinemation
                 allMeshes.Dispose();
                 meshToIdMap.Dispose();
                 idToMeshMap.Dispose();
+                meshesToClearStartIndex.Dispose();
                 return default;
             }
             return inputDeps;

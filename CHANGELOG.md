@@ -10,6 +10,17 @@ You can find changelogs for the individual modules in the [official Latios
 Framework Documentation
 repository](https://github.com/Dreaming381/Latios-Framework-Documentation).
 
+## [0.16.8] – 2026-12-12
+
+Officially supports Entities [1.4.8]
+
+### Changed
+
+-   Updated Core to v0.16.8
+-   Updated Psyshock to v0.16.8
+-   Updated Kinemation to v0.16.8
+-   Updated Calligraphics to v0.16.8
+
 ## [0.16.7] – 2026-11-21
 
 Officially supports Entities [1.4.8]

@@ -171,9 +171,9 @@ namespace Latios.Psyshock
         private static bool BoxSphereDistance(in BoxCollider box, in SphereCollider sphere, float maxDistance, out ColliderDistanceResultInternal result)
         {
             bool   hit     = PointRayBox.PointBoxDistance(sphere.center, in box, maxDistance + sphere.radius, out PointDistanceResultInternal pointDistanceResult);
-            float3 normalB = math.normalizesafe(pointDistanceResult.hitpoint - sphere.center, -pointDistanceResult.normal);
-            normalB        = math.chgsign(normalB, pointDistanceResult.distance);
-            result         = new ColliderDistanceResultInternal
+            float3 normalB = pointDistanceResult.featureCode >= 0x8000 ? -pointDistanceResult.normal :
+                             math.normalizesafe(pointDistanceResult.hitpoint - sphere.center, -pointDistanceResult.normal);
+            result = new ColliderDistanceResultInternal
             {
                 distance     = math.min(pointDistanceResult.distance - sphere.radius, maxDistance),
                 hitpointA    = pointDistanceResult.hitpoint,

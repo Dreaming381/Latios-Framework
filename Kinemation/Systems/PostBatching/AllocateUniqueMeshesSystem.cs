@@ -31,22 +31,24 @@ namespace Latios.Kinemation.Systems
 
             api.worldBlackboardEntity.AddOrSetCollectionComponentAndDisposeOld(new UniqueMeshPool
             {
-                allMeshes    = new NativeList<UnityObjectRef<UnityEngine.Mesh> >(64, Allocator.Persistent),
-                unusedMeshes = new NativeList<UnityObjectRef<UnityEngine.Mesh> >(64, Allocator.Persistent),
-                meshToIdMap  = new NativeHashMap<UnityObjectRef<UnityEngine.Mesh>, int>(64, Allocator.Persistent),
-                idToMeshMap  = new NativeHashMap<int, UnityObjectRef<UnityEngine.Mesh> >(64, Allocator.Persistent)
+                allMeshes               = new NativeList<UnityObjectRef<UnityEngine.Mesh> >(64, Allocator.Persistent),
+                unusedMeshes            = new NativeList<UnityObjectRef<UnityEngine.Mesh> >(64, Allocator.Persistent),
+                meshToIdMap             = new NativeHashMap<UnityObjectRef<UnityEngine.Mesh>, int>(64, Allocator.Persistent),
+                idToMeshMap             = new NativeHashMap<int, UnityObjectRef<UnityEngine.Mesh> >(64, Allocator.Persistent),
+                meshesToClearStartIndex = new NativeReference<int>(Allocator.Persistent),
             });
         }
 
         [BurstCompile]
         public void OnUpdate(ref SystemState state)
         {
-            var api              = this.GetApi(ref state);
-            var newMeshesCount   = m_newMeshesQuery.CalculateEntityCountWithoutFiltering();
-            var deadMeshesCount  = m_deadMeshesQuery.CalculateEntityCountWithoutFiltering();
-            var deadMeshesCount2 = m_deadMeshesQuery2.CalculateEntityCountWithoutFiltering();
-            var meshPool         = api.worldBlackboardEntity.GetCollectionComponent<UniqueMeshPool>(false);
-            var neededMeshes     = newMeshesCount - deadMeshesCount - deadMeshesCount2 - meshPool.unusedMeshes.Length;
+            var api                                = this.GetApi(ref state);
+            var newMeshesCount                     = m_newMeshesQuery.CalculateEntityCountWithoutFiltering();
+            var deadMeshesCount                    = m_deadMeshesQuery.CalculateEntityCountWithoutFiltering();
+            var deadMeshesCount2                   = m_deadMeshesQuery2.CalculateEntityCountWithoutFiltering();
+            var meshPool                           = api.worldBlackboardEntity.GetCollectionComponent<UniqueMeshPool>(false);
+            meshPool.meshesToClearStartIndex.Value = meshPool.unusedMeshes.Length;
+            var neededMeshes                       = newMeshesCount - deadMeshesCount - deadMeshesCount2 - meshPool.unusedMeshes.Length;
             if (neededMeshes > 0)
             {
                 var newAllocatedMeshes = CollectionHelper.CreateNativeArray<UnityObjectRef<UnityEngine.Mesh> >(neededMeshes,
